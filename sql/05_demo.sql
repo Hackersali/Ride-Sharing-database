@@ -1,10 +1,4 @@
--- =====================================================================
--- Ride-Sharing Database | 05_demo.sql
--- Live demonstration: INSERT, UPDATE, DELETE, procedures and triggers.
--- Run the statements ONE BY ONE in MySQL Workbench or DBeaver, because
--- Part 2 contains errors on purpose.
--- It changes data: run 01, 02 and 03 again to reset the database.
--- =====================================================================
+
 USE ride_sharing_db;
 
 -- ---------- PART 1: A COMPLETE TRIP ----------
