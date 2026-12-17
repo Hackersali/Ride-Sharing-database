@@ -3,7 +3,6 @@
 A relational MySQL database for a small ride-sharing service: riders, drivers, vehicles, routes, trips, payments and ratings.
 University project for module B103 (Gisma University of Applied Sciences).
 
-- **Report:** [docs/Project_Report.pdf](docs/Project_Report.pdf)
 
 ## ER diagram
 
