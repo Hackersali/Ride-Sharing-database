@@ -1,7 +1,4 @@
--- =====================================================================
--- Ride-Sharing Database | 02_routines.sql
--- Function, view, triggers and stored procedures. Run after 01.
--- =====================================================================
+
 USE ride_sharing_db;
 
 DELIMITER //
