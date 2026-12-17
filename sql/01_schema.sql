@@ -1,8 +1,4 @@
--- =====================================================================
--- Ride-Sharing Database | 01_schema.sql
--- Creates the schema and all tables. Run this file first.
--- WARNING: drops and recreates ride_sharing_db.
--- =====================================================================
+
 DROP SCHEMA IF EXISTS ride_sharing_db;
 CREATE SCHEMA ride_sharing_db;
 USE ride_sharing_db;
