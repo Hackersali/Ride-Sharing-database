@@ -1,9 +1,4 @@
--- =====================================================================
--- Ride-Sharing Database | 06_csv_and_access.sql  (optional)
--- CSV import, ALTER TABLE, and a read-only user.
--- For LOCAL INFILE add OPT_LOCAL_INFILE=1 in the connection settings
--- (Edit Connection > Advanced > Others) and change the path below.
--- =====================================================================
+
 USE ride_sharing_db;
 SET GLOBAL local_infile = 1;
 
