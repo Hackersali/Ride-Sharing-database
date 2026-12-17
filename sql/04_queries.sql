@@ -1,8 +1,4 @@
--- =====================================================================
--- Ride-Sharing Database | 04_queries.sql
--- Queries that answer real questions about the service.
--- Read-only: can be run as often as needed.
--- =====================================================================
+
 USE ride_sharing_db;
 
 -- ---------- A. FILTERING AND SORTING ----------
