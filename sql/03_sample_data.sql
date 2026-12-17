@@ -1,8 +1,4 @@
--- =====================================================================
--- Ride-Sharing Database | 03_sample_data.sql
--- Fictional sample data (bulk inserts). Run after 02, so that the
--- triggers also check this data and calculate every fare.
--- =====================================================================
+
 USE ride_sharing_db;
 
 INSERT INTO Zones (zone_name) VALUES
