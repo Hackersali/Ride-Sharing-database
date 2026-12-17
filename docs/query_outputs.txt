@@ -1,0 +1,454 @@
+OUTPUT 1: All tables
+
+SHOW TABLES;
+
++---------------------------+
+| Tables_in_ride_sharing_db |
++---------------------------+
+| Driver_Vehicles           |
+| Drivers                   |
+| Payments                  |
+| Promo_Codes               |
+| Ratings                   |
+| Riders                    |
+| Routes                    |
+| Trip_Status_Log           |
+| Trips                     |
+| Vehicle_Types             |
+| Vehicles                  |
+| Zones                     |
+| vw_Trip_Details           |
++---------------------------+
+
+OUTPUT 2: Structure of the Trips table
+
+DESCRIBE Trips;
+
++--------------+--------------------------------------------------------------------+------+-----+-----------+----------------+
+| Field        | Type                                                               | Null | Key | Default   | Extra          |
++--------------+--------------------------------------------------------------------+------+-----+-----------+----------------+
+| trip_id      | int                                                                | NO   | PRI | NULL      | auto_increment |
+| rider_id     | int                                                                | NO   | MUL | NULL      |                |
+| route_id     | int                                                                | NO   | MUL | NULL      |                |
+| driver_id    | int                                                                | YES  | MUL | NULL      |                |
+| vehicle_id   | int                                                                | YES  |     | NULL      |                |
+| promo_id     | int                                                                | YES  | MUL | NULL      |                |
+| requested_at | datetime                                                           | NO   |     | NULL      |                |
+| pickup_at    | datetime                                                           | YES  |     | NULL      |                |
+| dropoff_at   | datetime                                                           | YES  |     | NULL      |                |
+| trip_status  | enum('Requested','Accepted','In Progress','Completed','Cancelled') | NO   | MUL | Requested |                |
+| fare         | decimal(8,2)                                                       | YES  |     | NULL      |                |
++--------------+--------------------------------------------------------------------+------+-----+-----------+----------------+
+
+OUTPUT 3: Triggers
+
+SELECT trigger_name AS trigger_name, action_timing AS timing, event_manipulation AS event, event_object_table AS on_table
+FROM information_schema.triggers
+WHERE trigger_schema = 'ride_sharing_db'
+ORDER BY on_table, timing;
+
++----------------------------+--------+--------+----------+
+| trigger_name               | timing | event  | on_table |
++----------------------------+--------+--------+----------+
+| trg_payments_before_insert | BEFORE | INSERT | Payments |
+| trg_ratings_before_insert  | BEFORE | INSERT | Ratings  |
+| trg_trips_before_insert    | BEFORE | INSERT | Trips    |
+| trg_trips_before_update    | BEFORE | UPDATE | Trips    |
+| trg_trips_after_insert     | AFTER  | INSERT | Trips    |
+| trg_trips_after_update     | AFTER  | UPDATE | Trips    |
++----------------------------+--------+--------+----------+
+
+OUTPUT 4: Rows per table
+
+SELECT 'Riders' AS table_name, COUNT(*) AS row_count FROM Riders
+UNION ALL SELECT 'Drivers', COUNT(*) FROM Drivers
+UNION ALL SELECT 'Vehicles', COUNT(*) FROM Vehicles
+UNION ALL SELECT 'Routes', COUNT(*) FROM Routes
+UNION ALL SELECT 'Trips', COUNT(*) FROM Trips
+UNION ALL SELECT 'Payments', COUNT(*) FROM Payments
+UNION ALL SELECT 'Ratings', COUNT(*) FROM Ratings;
+
++------------+-----------+
+| table_name | row_count |
++------------+-----------+
+| Riders     |        15 |
+| Drivers    |         8 |
+| Vehicles   |         9 |
+| Routes     |        12 |
+| Trips      |        43 |
+| Payments   |        34 |
+| Ratings    |        23 |
++------------+-----------+
+
+OUTPUT 5: December trips (INNER JOIN over five other tables)
+
+SELECT t.trip_id,
+       CONCAT(r.first_name, ' ', r.last_name) AS rider,
+       CONCAT(d.first_name, ' ', d.last_name) AS driver,
+       zs.zone_name AS start_zone,
+       ze.zone_name AS end_zone,
+       t.fare
+FROM Trips t
+INNER JOIN Riders r  ON t.rider_id = r.rider_id
+INNER JOIN Drivers d ON t.driver_id = d.driver_id
+INNER JOIN Routes ro ON t.route_id = ro.route_id
+INNER JOIN Zones zs  ON ro.start_zone_id = zs.zone_id
+INNER JOIN Zones ze  ON ro.end_zone_id = ze.zone_id
+WHERE t.requested_at >= '2026-12-01'
+ORDER BY t.trip_id;
+
++---------+---------------+---------------+----------------+-------------+-------+
+| trip_id | rider         | driver        | start_zone     | end_zone    | fare  |
++---------+---------------+---------------+----------------+-------------+-------+
+|      34 | Mia Fischer   | Jonas Becker  | BER Airport    | Mitte       | 37.23 |
+|      35 | Clara Neumann | Jonas Becker  | Charlottenburg | Mitte       |  NULL |
+|      36 | Mia Fischer   | Sabine Krause | Kreuzberg      | Neukoelln   |  8.44 |
+|      37 | Hannah Vogel  | Sabine Krause | Mitte          | Kreuzberg   |  7.78 |
+|      38 | Mia Fischer   | Piotr Nowak   | Neukoelln      | BER Airport | 49.19 |
+|      39 | Hannah Vogel  | Sabine Krause | Mitte          | Kreuzberg   |  9.72 |
+|      40 | Aylin Demir   | Jonas Becker  | Mitte          | Kreuzberg   | 14.62 |
+|      41 | Clara Neumann | Sabine Krause | Mitte          | BER Airport |  NULL |
+|      42 | Tom Walsh     | Elena Petrova | Mitte          | Kreuzberg   |  NULL |
++---------+---------------+---------------+----------------+-------------+-------+
+
+OUTPUT 6: Riders without a trip (LEFT JOIN)
+
+SELECT r.rider_id, r.first_name, r.last_name, r.signup_date
+FROM Riders r
+LEFT JOIN Trips t ON r.rider_id = t.rider_id
+WHERE t.trip_id IS NULL;
+
++----------+------------+-----------+-------------+
+| rider_id | first_name | last_name | signup_date |
++----------+------------+-----------+-------------+
+|       13 | Erik       | Lund      | 2026-08-28  |
+|       15 | Max        | Schulz    | 2026-10-05  |
++----------+------------+-----------+-------------+
+
+OUTPUT 7: Use of promo codes (RIGHT JOIN)
+
+SELECT p.promo_code, p.discount_percent, COUNT(t.trip_id) AS times_used
+FROM Trips t
+RIGHT JOIN Promo_Codes p ON t.promo_id = p.promo_id
+GROUP BY p.promo_id, p.promo_code, p.discount_percent
+ORDER BY times_used DESC;
+
++------------+------------------+------------+
+| promo_code | discount_percent | times_used |
++------------+------------------+------------+
+| AIRPORT15  |               15 |          7 |
+| WELCOME20  |               20 |          6 |
+| AUTUMN10   |               10 |          4 |
+| SUMMER25   |               25 |          0 |
++------------+------------------+------------+
+
+OUTPUT 8: Who invited whom (SELF JOIN)
+
+SELECT CONCAT(a.first_name, ' ', a.last_name) AS new_rider,
+       CONCAT(b.first_name, ' ', b.last_name) AS invited_by
+FROM Riders a
+INNER JOIN Riders b ON a.referred_by = b.rider_id
+ORDER BY invited_by, new_rider;
+
++---------------+--------------+
+| new_rider     | invited_by   |
++---------------+--------------+
+| Clara Neumann | Daniel Costa |
+| Daniel Costa  | Hannah Vogel |
+| Mia Fischer   | Hannah Vogel |
+| Sofia Rossi   | Hannah Vogel |
+| Aylin Demir   | Ines Moreau  |
+| Paula Richter | Mia Fischer  |
+| Ines Moreau   | Omar Saleh   |
+| Yuki Tanaka   | Omar Saleh   |
++---------------+--------------+
+
+OUTPUT 9: Drivers without vehicle, vehicles without driver (FULL JOIN)
+
+SELECT CONCAT(d.first_name, ' ', d.last_name) AS driver, v.plate_number
+FROM Drivers d
+LEFT JOIN Driver_Vehicles dv ON d.driver_id = dv.driver_id
+LEFT JOIN Vehicles v         ON dv.vehicle_id = v.vehicle_id
+WHERE v.vehicle_id IS NULL
+UNION
+SELECT CONCAT(d.first_name, ' ', d.last_name), v.plate_number
+FROM Drivers d
+RIGHT JOIN Driver_Vehicles dv ON d.driver_id = dv.driver_id
+RIGHT JOIN Vehicles v         ON dv.vehicle_id = v.vehicle_id
+WHERE d.driver_id IS NULL;
+
++-----------------+--------------+
+| driver          | plate_number |
++-----------------+--------------+
+| Leonie Schuster | NULL         |
+| NULL            | B-RS 1009    |
++-----------------+--------------+
+
+OUTPUT 10: Key figures (aggregate functions)
+
+SELECT COUNT(*)                        AS all_trips,
+       SUM(trip_status = 'Completed')  AS completed,
+       SUM(trip_status = 'Cancelled')  AS cancelled,
+       SUM(fare)                       AS total_fares,
+       ROUND(AVG(fare), 2)             AS average_fare,
+       MIN(fare)                       AS cheapest,
+       MAX(fare)                       AS most_expensive
+FROM Trips;
+
++-----------+-----------+-----------+-------------+--------------+----------+----------------+
+| all_trips | completed | cancelled | total_fares | average_fare | cheapest | most_expensive |
++-----------+-----------+-----------+-------------+--------------+----------+----------------+
+|        43 |        36 |         4 |      868.95 |        24.14 |     7.78 |          79.15 |
++-----------+-----------+-----------+-------------+--------------+----------+----------------+
+
+OUTPUT 11: Trips and fares per month (GROUP BY)
+
+SELECT DATE_FORMAT(requested_at, '%Y-%m') AS trip_month,
+       COUNT(*)  AS completed_trips,
+       SUM(fare) AS total_fares
+FROM Trips
+WHERE trip_status = 'Completed'
+GROUP BY DATE_FORMAT(requested_at, '%Y-%m')
+ORDER BY trip_month;
+
++------------+-----------------+-------------+
+| trip_month | completed_trips | total_fares |
++------------+-----------------+-------------+
+| 2026-10    |              14 |      337.36 |
+| 2026-11    |              16 |      404.61 |
+| 2026-12    |               6 |      126.98 |
++------------+-----------------+-------------+
+
+OUTPUT 12: Best rated drivers (HAVING)
+
+SELECT CONCAT(d.first_name, ' ', d.last_name) AS driver,
+       COUNT(ra.trip_id)       AS rated_trips,
+       ROUND(AVG(ra.stars), 2) AS average_stars
+FROM Drivers d
+INNER JOIN Trips t    ON d.driver_id = t.driver_id
+INNER JOIN Ratings ra ON t.trip_id = ra.trip_id
+GROUP BY d.driver_id, d.first_name, d.last_name
+HAVING COUNT(ra.trip_id) >= 5
+ORDER BY average_stars DESC;
+
++---------------+-------------+---------------+
+| driver        | rated_trips | average_stars |
++---------------+-------------+---------------+
+| Murat Aydin   |           5 |          4.40 |
+| Elena Petrova |           6 |          4.33 |
+| Piotr Nowak   |           6 |          3.67 |
++---------------+-------------+---------------+
+
+OUTPUT 13: Rider levels (CASE)
+
+SELECT CONCAT(r.first_name, ' ', r.last_name) AS rider,
+       COALESCE(SUM(t.fare), 0) AS spent,
+       CASE
+           WHEN COALESCE(SUM(t.fare), 0) >= 100 THEN 'Gold'
+           WHEN COALESCE(SUM(t.fare), 0) >= 50  THEN 'Silver'
+           ELSE 'Basic'
+       END AS rider_level
+FROM Riders r
+LEFT JOIN Trips t ON r.rider_id = t.rider_id AND t.trip_status = 'Completed'
+GROUP BY r.rider_id, r.first_name, r.last_name
+ORDER BY spent DESC;
+
++----------------+--------+-------------+
+| rider          | spent  | rider_level |
++----------------+--------+-------------+
+| Tom Walsh      | 183.05 | Gold        |
+| Hannah Vogel   | 141.37 | Gold        |
+| Mia Fischer    | 103.87 | Gold        |
+| Clara Neumann  |  77.54 | Silver      |
+| Sofia Rossi    |  74.91 | Silver      |
+| Aylin Demir    |  64.22 | Silver      |
+| Niklas Braun   |  59.46 | Silver      |
+| Daniel Costa   |  54.16 | Silver      |
+| Ines Moreau    |  36.38 | Basic       |
+| Omar Saleh     |  36.31 | Basic       |
+| Paula Richter  |  16.68 | Basic       |
+| Yuki Tanaka    |  11.11 | Basic       |
+| Lukas Hoffmann |   9.89 | Basic       |
+| Erik Lund      |   0.00 | Basic       |
+| Max Schulz     |   0.00 | Basic       |
++----------------+--------+-------------+
+
+OUTPUT 14: Unpaid trips
+
+SELECT t.trip_id, CONCAT(r.first_name, ' ', r.last_name) AS rider, r.email, t.fare
+FROM Trips t
+INNER JOIN Riders r  ON t.rider_id = r.rider_id
+LEFT JOIN Payments p ON t.trip_id = p.trip_id
+WHERE t.trip_status = 'Completed' AND p.payment_id IS NULL;
+
++---------+----------------+----------------------------+------+
+| trip_id | rider          | email                      | fare |
++---------+----------------+----------------------------+------+
+|      31 | Lukas Hoffmann | lukas.hoffmann@example.com | 9.89 |
+|      39 | Hannah Vogel   | hannah.vogel@example.com   | 9.72 |
++---------+----------------+----------------------------+------+
+
+OUTPUT 15: Wrong totals per driver (fan-out)
+
+SELECT CONCAT(d.first_name, ' ', d.last_name) AS driver,
+       COUNT(DISTINCT dv.vehicle_id) AS vehicles, SUM(t.fare) AS wrong_total
+FROM Drivers d
+INNER JOIN Driver_Vehicles dv ON d.driver_id = dv.driver_id
+INNER JOIN Trips t            ON d.driver_id = t.driver_id
+GROUP BY d.driver_id, d.first_name, d.last_name
+ORDER BY d.driver_id;
+
++---------------+----------+-------------+
+| driver        | vehicles | wrong_total |
++---------------+----------+-------------+
+| Murat Aydin   |        2 |      494.44 |
+| Sabine Krause |        1 |       83.32 |
+| Piotr Nowak   |        2 |      493.68 |
+| Elena Petrova |        1 |      165.29 |
+| Jonas Becker  |        2 |      232.78 |
+| Amira Haddad  |        2 |       19.78 |
++---------------+----------+-------------+
+
+OUTPUT 16: Correct totals per driver
+
+SELECT CONCAT(d.first_name, ' ', d.last_name) AS driver,
+       (SELECT COUNT(*) FROM Driver_Vehicles dv
+        WHERE dv.driver_id = d.driver_id) AS vehicles,
+       SUM(t.fare) AS correct_total
+FROM Drivers d
+INNER JOIN Trips t ON d.driver_id = t.driver_id
+GROUP BY d.driver_id, d.first_name, d.last_name
+ORDER BY d.driver_id;
+
++---------------+----------+---------------+
+| driver        | vehicles | correct_total |
++---------------+----------+---------------+
+| Murat Aydin   |        2 |        247.22 |
+| Sabine Krause |        1 |         83.32 |
+| Piotr Nowak   |        2 |        246.84 |
+| Elena Petrova |        1 |        165.29 |
+| Jonas Becker  |        2 |        116.39 |
+| Amira Haddad  |        2 |          9.89 |
++---------------+----------+---------------+
+
+OUTPUT 17: A new trip is requested
+
+INSERT INTO Riders (first_name, last_name, email, phone_number, signup_date, referred_by)
+VALUES ('Nora', 'Keller', 'nora.keller@example.com', '+49 30 5550199', CURDATE(), 1);
+SET @rider = LAST_INSERT_ID();
+CALL RequestTrip(@rider, 1, 'WELCOME20', @trip);
+SELECT trip_id, rider, driver, start_zone, end_zone, trip_status, fare
+FROM vw_Trip_Details WHERE trip_id = @trip;
+
++---------+-------------+--------+------------+-----------+-------------+------+
+| trip_id | rider       | driver | start_zone | end_zone  | trip_status | fare |
++---------+-------------+--------+------------+-----------+-------------+------+
+|      44 | Nora Keller | NULL   | Mitte      | Kreuzberg | Requested   | NULL |
++---------+-------------+--------+------------+-----------+-------------+------+
+
+OUTPUT 18: Free Economy drivers (procedure)
+
+CALL FindAvailableDrivers('Economy');
+
++-----------+--------------+------------+----------------+--------------+
+| driver_id | driver       | vehicle_id | model          | plate_number |
++-----------+--------------+------------+----------------+--------------+
+|         1 | Murat Aydin  |          1 | Toyota Corolla | B-RS 1001    |
+|         3 | Piotr Nowak  |          3 | VW Golf        | B-RS 1003    |
+|         5 | Jonas Becker |          1 | Toyota Corolla | B-RS 1001    |
++-----------+--------------+------------+----------------+--------------+
+
+OUTPUT 19: Trip completed and paid
+
+SET @t0 = NOW();
+CALL AcceptTrip(@trip, 3, 3);
+CALL StartTrip(@trip, @t0 + INTERVAL 5 MINUTE);
+CALL CompleteTrip(@trip, @t0 + INTERVAL 17 MINUTE, 'Card');
+SELECT t.trip_id, t.trip_status, t.fare, p.payment_method, p.amount
+FROM Trips t INNER JOIN Payments p ON t.trip_id = p.trip_id
+WHERE t.trip_id = @trip;
+
++---------+-------------+------+----------------+--------+
+| trip_id | trip_status | fare | payment_method | amount |
++---------+-------------+------+----------------+--------+
+|      44 | Completed   | 7.62 | Card           |   7.62 |
++---------+-------------+------+----------------+--------+
+
+OUTPUT 20: Automatic status log
+
+SELECT trip_id, old_status, new_status FROM Trip_Status_Log
+WHERE trip_id = @trip ORDER BY log_id;
+
++---------+-------------+-------------+
+| trip_id | old_status  | new_status  |
++---------+-------------+-------------+
+|      44 | NULL        | Requested   |
+|      44 | Requested   | Accepted    |
+|      44 | Accepted    | In Progress |
+|      44 | In Progress | Completed   |
++---------+-------------+-------------+
+
+OUTPUT 22: UPDATE: new price, old fare stays
+
+UPDATE Vehicle_Types SET price_per_km = 1.20 WHERE type_name = 'Economy';
+SELECT trip_id, fare FROM Trips WHERE trip_id = @trip;
+
++---------+------+
+| trip_id | fare |
++---------+------+
+|      44 | 7.62 |
++---------+------+
+
+OUTPUT 23: Trip cancelled by procedure
+
+CALL CancelTrip(43);
+SELECT trip_id, trip_status FROM Trips WHERE trip_id = 43;
+
++---------+-------------+
+| trip_id | trip_status |
++---------+-------------+
+|      43 | Cancelled   |
++---------+-------------+
+
+OUTPUT 24: DELETE of an unused promo code
+
+DELETE FROM Promo_Codes WHERE promo_code = 'SUMMER25';
+SELECT promo_code, valid_to FROM Promo_Codes;
+
++------------+------------+
+| promo_code | valid_to   |
++------------+------------+
+| WELCOME20  | 2026-12-31 |
+| AUTUMN10   | 2026-11-30 |
+| AIRPORT15  | 2026-12-31 |
++------------+------------+
+
+REJECTED STATEMENTS
+
+CALL AcceptTrip(43, 2, 2);
+ERROR 1644 (45000): Driver is already on another trip
+
+CALL AcceptTrip(43, 7, 2);
+ERROR 1644 (45000): Driver is suspended
+
+CALL AcceptTrip(43, 3, 8);
+ERROR 1452 (23000): Cannot add or update a child row: a foreign key constraint fails (`ride_sharing_db`.`Trips`, CONSTRAINT `Trips_ibfk_4` FOREIGN KEY (`driver_id`, `vehicle_id`) REFERENCES `Driver_Vehicles` (`driver_id`, `vehicle_id`))
+
+CALL RequestTrip(8, 2, NULL, @x);
+ERROR 1644 (45000): Rider already has an open trip
+
+CALL RequestTrip(6, 2, 'SUMMER25', @x);
+ERROR 1644 (45000): Promo code is not valid on this date
+
+UPDATE Trips SET trip_status = 'Completed' WHERE trip_id = 43;
+ERROR 1644 (45000): This status change is not allowed
+
+INSERT INTO Payments (trip_id, payment_date, payment_method, amount)
+VALUES (41, CURDATE(), 'Card', 30.00);
+ERROR 1644 (45000): Only completed trips can be paid
+
+INSERT INTO Ratings (trip_id, stars) VALUES (@trip, 6);
+ERROR 3819 (HY000): Check constraint 'Ratings_chk_1' is violated.
+
+DELETE FROM Riders WHERE rider_id = 1;
+ERROR 1451 (23000): Cannot delete or update a parent row: a foreign key constraint fails (`ride_sharing_db`.`Riders`, CONSTRAINT `Riders_ibfk_1` FOREIGN KEY (`referred_by`) REFERENCES `Riders` (`rider_id`))

@@ -1,0 +1,142 @@
+// Ride-Sharing Application
+// Paste into https://dbdiagram.io/d
+
+Enum drivers_driver_status {
+  "Active"
+  "Suspended"
+}
+
+Enum trips_trip_status {
+  "Requested"
+  "Accepted"
+  "In Progress"
+  "Completed"
+  "Cancelled"
+}
+
+Enum payments_payment_method {
+  "Card"
+  "PayPal"
+  "Apple Pay"
+  "Cash"
+}
+
+Table Riders {
+  rider_id int [pk, increment]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  email varchar(100) [unique, not null]
+  phone_number varchar(20)
+  signup_date date [not null]
+  referred_by int
+}
+
+Table Promo_Codes {
+  promo_id int [pk, increment]
+  promo_code varchar(20) [unique, not null]
+  discount_percent int [not null]
+  valid_from date [not null]
+  valid_to date [not null]
+}
+
+Table Zones {
+  zone_id int [pk, increment]
+  zone_name varchar(50) [unique, not null]
+}
+
+Table Routes {
+  route_id int [pk, increment]
+  start_zone_id int [not null]
+  end_zone_id int [not null]
+  distance_km decimal(5,1) [not null]
+
+  indexes {
+    (start_zone_id, end_zone_id) [unique]
+  }
+}
+
+Table Drivers {
+  driver_id int [pk, increment]
+  first_name varchar(50) [not null]
+  last_name varchar(50) [not null]
+  email varchar(100) [unique, not null]
+  license_number varchar(20) [unique, not null]
+  hire_date date [not null]
+  driver_status drivers_driver_status [not null, default: 'Active']
+}
+
+Table Vehicle_Types {
+  vehicle_type_id int [pk, increment]
+  type_name varchar(30) [unique, not null]
+  seats int [not null]
+  base_fare decimal(6,2) [not null]
+  price_per_km decimal(6,2) [not null]
+  price_per_min decimal(6,2) [not null]
+}
+
+Table Vehicles {
+  vehicle_id int [pk, increment]
+  plate_number varchar(15) [unique, not null]
+  model varchar(50) [not null]
+  vehicle_type_id int [not null]
+}
+
+Table Driver_Vehicles {
+  driver_id int [not null]
+  vehicle_id int [not null]
+  assigned_date date [not null]
+
+  indexes {
+    (driver_id, vehicle_id) [pk]
+  }
+}
+
+Table Trips {
+  trip_id int [pk, increment]
+  rider_id int [not null]
+  route_id int [not null]
+  driver_id int
+  vehicle_id int
+  promo_id int
+  requested_at datetime [not null]
+  pickup_at datetime
+  dropoff_at datetime
+  trip_status trips_trip_status [not null, default: 'Requested']
+  fare decimal(8,2)
+}
+
+Table Payments {
+  payment_id int [pk, increment]
+  trip_id int [unique, not null]
+  payment_date date [not null]
+  payment_method payments_payment_method [not null]
+  amount decimal(8,2) [not null]
+}
+
+Table Ratings {
+  trip_id int [pk]
+  stars int [not null]
+  rating_comment varchar(255)
+}
+
+Table Trip_Status_Log {
+  log_id int [pk, increment]
+  trip_id int [not null]
+  old_status varchar(20)
+  new_status varchar(20) [not null]
+  changed_at timestamp [default: `CURRENT_TIMESTAMP`]
+}
+
+Ref: Riders.referred_by > Riders.rider_id
+Ref: Routes.start_zone_id > Zones.zone_id
+Ref: Routes.end_zone_id > Zones.zone_id
+Ref: Vehicles.vehicle_type_id > Vehicle_Types.vehicle_type_id
+Ref: Driver_Vehicles.driver_id > Drivers.driver_id
+Ref: Driver_Vehicles.vehicle_id > Vehicles.vehicle_id
+Ref: Trips.rider_id > Riders.rider_id
+Ref: Trips.route_id > Routes.route_id
+Ref: Trips.promo_id > Promo_Codes.promo_id
+Ref: Trips.(driver_id, vehicle_id) > Driver_Vehicles.(driver_id, vehicle_id)
+Ref: Payments.trip_id - Trips.trip_id
+Ref: Ratings.trip_id - Trips.trip_id
+Ref: Trip_Status_Log.trip_id > Trips.trip_id
